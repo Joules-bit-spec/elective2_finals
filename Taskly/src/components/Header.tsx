@@ -1,46 +1,58 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
-import COLORS from "../constants/theme";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { useTheme } from "../context/ThemeContext";
 
-export default function Header() {
+interface HeaderProps {
+  darkMode: boolean;
+  onToggleTheme: () => void;
+}
+
+export default function Header({ darkMode, onToggleTheme }: HeaderProps) {
+  const colors = useTheme();
+  const styles = createStyles(colors);
+
   return (
     <View style={styles.container}>
       <Text style={styles.logo}>taskly.</Text>
 
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>T</Text>
-      </View>
+      <TouchableOpacity
+        style={styles.themeButton}
+        onPress={onToggleTheme}
+        accessibilityRole="button"
+        accessibilityLabel={`Switch to ${darkMode ? "light" : "dark"} mode`}
+      >
+        <Text style={styles.themeIcon}>{darkMode ? "☀" : "☾"}</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  logo: {
-    fontSize: 27,
-    fontWeight: "800",
-    letterSpacing: -1.5,
-    color: COLORS.text,
-  },
-
-  avatar: {
-    width: 37,
-    height: 37,
-    backgroundColor: COLORS.lightGreen,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  avatarText: {
-    color: COLORS.text,
-    fontWeight: "700",
-  },
-});
+const createStyles = (colors: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    container: {
+      paddingHorizontal: 24,
+      paddingVertical: 14,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    logo: {
+      fontSize: 27,
+      fontWeight: "800",
+      letterSpacing: -1.5,
+      color: colors.text,
+    },
+    themeButton: {
+      width: 38,
+      height: 38,
+      backgroundColor: colors.lightGreen,
+      borderRadius: 20,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    themeIcon: {
+      color: colors.text,
+      fontSize: 20,
+      fontWeight: "700",
+    },
+  });

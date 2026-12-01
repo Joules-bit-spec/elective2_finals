@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   View,
@@ -8,7 +7,8 @@ import {
 } from "react-native";
 
 import { Task } from "../types/task";
-import COLORS from "../constants/theme";
+import { useTheme } from "../context/ThemeContext";
+import { getDueStatus } from "../utils/taskDates";
 
 interface TaskCardProps {
   task: Task;
@@ -23,20 +23,29 @@ export default function TaskCard({
   onEdit,
   onDelete,
 }: TaskCardProps) {
-
+  const colors = useTheme();
+  const styles = createStyles(colors);
   const priorityColor =
     task.priority === "High"
-      ? COLORS.red
+      ? colors.red
       : task.priority === "Medium"
-      ? COLORS.yellow
-      : COLORS.green;
+      ? colors.yellow
+      : colors.green;
+  const dueStatus = task.completed ? null : getDueStatus(task.dueDate);
+  const completedSubtasks = task.subtasks.filter(
+    (subtask) => subtask.completed
+  ).length;
 
   return (
     <View style={styles.card}>
-
       <TouchableOpacity
         style={styles.checkArea}
         onPress={() => onToggle(task.id)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: task.completed }}
+        accessibilityLabel={`Mark ${task.title} ${
+          task.completed ? "incomplete" : "complete"
+        }`}
       >
         <View
           style={[
@@ -53,6 +62,8 @@ export default function TaskCard({
       <TouchableOpacity
         style={styles.content}
         onPress={() => onEdit(task)}
+        accessibilityRole="button"
+        accessibilityLabel={`Edit ${task.title}`}
       >
         <Text
           style={[
@@ -79,105 +90,110 @@ export default function TaskCard({
           </Text>
 
           {task.dueDate ? (
-            <Text style={styles.date}>
-              • {task.dueDate}
+            <Text style={dueStatus === "Overdue" ? styles.overdue : styles.date}>
+              • {dueStatus ?? task.dueDate}
             </Text>
           ) : null}
         </View>
+
+        {task.subtasks.length > 0 && (
+          <Text style={styles.subtaskProgress}>
+            {completedSubtasks}/{task.subtasks.length} checklist items complete
+          </Text>
+        )}
       </TouchableOpacity>
 
       <TouchableOpacity
         onPress={() => onDelete(task.id)}
         style={styles.deleteButton}
+        accessibilityRole="button"
+        accessibilityLabel={`Delete ${task.title}`}
       >
         <Text style={styles.deleteText}>×</Text>
       </TouchableOpacity>
-
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: COLORS.white,
-    borderRadius: 15,
-    padding: 15,
-    marginTop: 10,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  checkArea: {
-    paddingRight: 12,
-  },
-
-  checkbox: {
-    height: 22,
-    width: 22,
-    borderWidth: 1.5,
-    borderColor: "#B9B6AD",
-    borderRadius: 7,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  checked: {
-    backgroundColor: COLORS.green,
-    borderColor: COLORS.green,
-  },
-
-  checkMark: {
-    color: COLORS.white,
-    fontWeight: "800",
-  },
-
-  content: {
-    flex: 1,
-  },
-
-  title: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-
-  completed: {
-    textDecorationLine: "line-through",
-    color: COLORS.muted,
-  },
-
-  description: {
-    color: COLORS.muted,
-    fontSize: 11,
-    marginTop: 5,
-  },
-
-  meta: {
-    flexDirection: "row",
-    gap: 9,
-    marginTop: 8,
-    alignItems: "center",
-    flexWrap: "wrap",
-  },
-
-  category: {
-    color: COLORS.muted,
-    fontSize: 9,
-    letterSpacing: 1,
-    fontWeight: "700",
-  },
-
-  date: {
-    color: COLORS.muted,
-    fontSize: 10,
-  },
-
-  deleteButton: {
-    paddingLeft: 10,
-  },
-
-  deleteText: {
-    fontSize: 23,
-    color: "#AAA69D",
-  },
-});
+const createStyles = (colors: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.white,
+      borderRadius: 15,
+      padding: 15,
+      marginTop: 10,
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    checkArea: {
+      paddingRight: 12,
+    },
+    checkbox: {
+      height: 22,
+      width: 22,
+      borderWidth: 1.5,
+      borderColor: colors.muted,
+      borderRadius: 7,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    checked: {
+      backgroundColor: colors.green,
+      borderColor: colors.green,
+    },
+    checkMark: {
+      color: colors.white,
+      fontWeight: "800",
+    },
+    content: {
+      flex: 1,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: "600",
+    },
+    completed: {
+      textDecorationLine: "line-through",
+      color: colors.muted,
+    },
+    description: {
+      color: colors.muted,
+      fontSize: 11,
+      marginTop: 5,
+    },
+    meta: {
+      flexDirection: "row",
+      gap: 9,
+      marginTop: 8,
+      alignItems: "center",
+      flexWrap: "wrap",
+    },
+    category: {
+      color: colors.muted,
+      fontSize: 9,
+      letterSpacing: 1,
+      fontWeight: "700",
+    },
+    date: {
+      color: colors.muted,
+      fontSize: 10,
+    },
+    overdue: {
+      color: colors.red,
+      fontSize: 10,
+      fontWeight: "700",
+    },
+    subtaskProgress: {
+      color: colors.muted,
+      fontSize: 10,
+      marginTop: 7,
+    },
+    deleteButton: {
+      paddingLeft: 10,
+    },
+    deleteText: {
+      fontSize: 23,
+      color: colors.muted,
+    },
+  });
