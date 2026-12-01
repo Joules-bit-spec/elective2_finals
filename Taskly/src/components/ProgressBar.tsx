@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import COLORS from "../constants/theme";
+import { useTheme } from "../context/ThemeContext";
 
 interface ProgressBarProps {
   completed: number;
@@ -8,6 +8,8 @@ interface ProgressBarProps {
 }
 
 export default function ProgressBar({ completed, total }: ProgressBarProps) {
+  const colors = useTheme();
+  const styles = createStyles(colors);
   const percentage = total === 0 ? 0 : Math.round((completed / total) * 100);
 
   return (
@@ -28,48 +30,43 @@ export default function ProgressBar({ completed, total }: ProgressBarProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: "#E9E6DD",
-    padding: 20,
-    borderRadius: 18,
-    marginBottom: 28,
-  },
-
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  title: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.text,
-  },
-
-  percentage: {
-    fontSize: 26,
-    fontWeight: "800",
-    color: COLORS.text,
-  },
-
-  track: {
-    height: 7,
-    backgroundColor: "#D4D1C7",
-    borderRadius: 10,
-    marginVertical: 14,
-    overflow: "hidden",
-  },
-
-  fill: {
-    height: 7,
-    backgroundColor: COLORS.green,
-    borderRadius: 10,
-  },
-
-  subtitle: {
-    fontSize: 11,
-    color: COLORS.muted,
-  },
-});
+const createStyles = (colors: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    container: {
+      backgroundColor: colors.lightGreen,
+      padding: 20,
+      borderRadius: 18,
+      marginBottom: 28,
+    },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    title: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    percentage: {
+      fontSize: 26,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    track: {
+      height: 7,
+      backgroundColor: colors.border,
+      borderRadius: 10,
+      marginVertical: 14,
+      overflow: "hidden",
+    },
+    fill: {
+      height: 7,
+      backgroundColor: colors.green,
+      borderRadius: 10,
+    },
+    subtitle: {
+      fontSize: 11,
+      color: colors.muted,
+    },
+  });
