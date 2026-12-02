@@ -3,8 +3,6 @@ import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { getReminderDate } from "../utils/taskDates";
 
-const CHANNEL_ID = "task-reminders";
-
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldPlaySound: true,
@@ -18,16 +16,29 @@ export async function requestTaskReminderPermission(): Promise<boolean> {
   if (Platform.OS === "web") return false;
 
   if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: "Task reminders",
-      importance: AndroidImportance.DEFAULT,
-    });
+    try {
+      await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+        name: "Task reminders",
+        importance: AndroidImportance.DEFAULT,
+      });
+
+      androidChannelAvailable = true;
+    } catch (error) {
+      androidChannelAvailable = false;
+
+      console.warn(
+        "Could not create custom notification channel. Using the default channel instead.",
+        error
+      );
+    }
   }
 
   const currentPermission = await Notifications.getPermissionsAsync();
+
   if (currentPermission.granted) return true;
 
   const requestedPermission = await Notifications.requestPermissionsAsync();
+
   return requestedPermission.granted;
 }
 
@@ -53,8 +64,10 @@ export async function scheduleTaskReminder(
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: reminderDate,
-      channelId: Platform.OS === "android" ? CHANNEL_ID : undefined,
-    },
+      ...(Platform.OS === "android" && androidChannelAvailable
+        ? { channelId: CHANNEL_ID }
+        : {}),
+      },
   });
 }
 
@@ -64,3 +77,8 @@ export async function cancelTaskReminder(
   if (!reminderId || Platform.OS === "web") return;
   await Notifications.cancelScheduledNotificationAsync(reminderId);
 }
+
+const CHANNEL_ID = "task-reminders";
+
+// Tracks whether Android successfully created our custom channel.
+let androidChannelAvailable = false;

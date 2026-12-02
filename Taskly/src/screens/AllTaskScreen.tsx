@@ -12,7 +12,7 @@ import TaskCard from "../components/TaskCard";
 import { useTheme } from "../context/ThemeContext";
 import {
   compareTaskPriority,
-  parseTaskDate,
+  sortTasksByDueDate,
 } from "../utils/taskDates";
 
 interface AllTasksScreenProps {
@@ -77,17 +77,8 @@ export default function AllTasksScreen({
     });
 
     if (sort === "Due date") {
-      return result.sort((first, second) => {
-        const firstDate = parseTaskDate(first.dueDate);
-        const secondDate = parseTaskDate(second.dueDate);
-        if (firstDate && secondDate) {
-          return firstDate.getTime() - secondDate.getTime();
-        }
-        if (firstDate) return -1;
-        if (secondDate) return 1;
-        return 0;
-      });
-    }
+  return sortTasksByDueDate(result);
+}
 
     if (sort === "Priority") {
       return result.sort(
