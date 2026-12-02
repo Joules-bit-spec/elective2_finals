@@ -10,7 +10,7 @@ import { Task } from "../types/task";
 import TaskCard from "../components/TaskCard";
 import ProgressBar from "../components/ProgressBar";
 import { useTheme } from "../context/ThemeContext";
-import { sortTasksByDueDate } from "../utils/taskDates";
+import { getDueStatus, sortTasksByDueDate } from "../utils/taskDates";
 
 interface HomeScreenProps {
   tasks: Task[];
@@ -37,7 +37,14 @@ export default function HomeScreen({
     month: "long",
     day: "numeric",
   });
-  const upcomingTasks = sortTasksByDueDate(tasks).slice(0, 4);
+  const activeTasks = tasks.filter((task) => !task.completed);
+  const overdueCount = activeTasks.filter(
+    (task) => getDueStatus(task.dueDate) === "Overdue"
+  ).length;
+  const dueTodayCount = activeTasks.filter(
+    (task) => getDueStatus(task.dueDate) === "Due today"
+  ).length;
+  const nextTasks = sortTasksByDueDate(activeTasks).slice(0, 4);
 
   return (
     <View>
@@ -51,15 +58,27 @@ export default function HomeScreen({
 
       <ProgressBar completed={completed} total={tasks.length} />
 
+      <View style={styles.focusCard}>
+        <Text style={styles.focusTitle}>Today at a glance</Text>
+        <View style={styles.focusCounts}>
+          <Text style={styles.overdueCount}>
+            {overdueCount} overdue
+          </Text>
+          <Text style={styles.dueTodayCount}>
+            {dueTodayCount} due today
+          </Text>
+        </View>
+      </View>
+
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Upcoming tasks</Text>
+        <Text style={styles.sectionTitle}>Next tasks</Text>
 
         <TouchableOpacity onPress={onViewAll}>
           <Text style={styles.link}>VIEW ALL →</Text>
         </TouchableOpacity>
       </View>
 
-      {upcomingTasks.map((task) => (
+      {nextTasks.map((task) => (
         <TaskCard
           key={task.id}
           task={task}
@@ -69,9 +88,11 @@ export default function HomeScreen({
         />
       ))}
 
-      {tasks.length === 0 && (
+      {activeTasks.length === 0 && (
         <Text style={styles.empty}>
-          No tasks yet. Create your first task!
+          {tasks.length === 0
+            ? "No tasks yet. Create your first task!"
+            : "You’re all caught up. Nice work!"}
         </Text>
       )}
 
@@ -101,6 +122,32 @@ const createStyles = (colors: ReturnType<typeof useTheme>) =>
       color: colors.muted,
       marginTop: 5,
       marginBottom: 26,
+    },
+    focusCard: {
+      backgroundColor: colors.white,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 25,
+    },
+    focusTitle: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: "700",
+      marginBottom: 10,
+    },
+    focusCounts: {
+      flexDirection: "row",
+      gap: 18,
+    },
+    overdueCount: {
+      color: colors.red,
+      fontSize: 12,
+      fontWeight: "700",
+    },
+    dueTodayCount: {
+      color: colors.green,
+      fontSize: 12,
+      fontWeight: "700",
     },
     sectionHeader: {
       flexDirection: "row",
