@@ -47,10 +47,19 @@ function isValidTask(value: unknown): value is Task {
   );
 }
 
+// Queue writes so rapid task updates cannot finish out of order.
+let taskSaveQueue: Promise<void> = Promise.resolve();
+
 // Save tasks
 export async function saveTasks(tasks: Task[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    const serializedTasks = JSON.stringify(tasks);
+    const saveOperation = taskSaveQueue
+      .catch(() => undefined)
+      .then(() => AsyncStorage.setItem(STORAGE_KEY, serializedTasks));
+
+    taskSaveQueue = saveOperation;
+    await saveOperation;
   } catch (error) {
     console.log("Error saving tasks:", error);
     throw error;
