@@ -175,105 +175,109 @@ export default function App() {
 
   const handleSaveTask = async () => {
     if (savingTask) return;
+
     if (!title.trim()) {
-  Alert.alert("Missing title", "Please enter a task title.");
-  return;
-}
+      Alert.alert("Missing title", "Please enter a task title.");
+      return;
+    }
 
-const normalizedDueDate = dueDate.trim();
+    const normalizedDueDate = dueDate.trim();
 
-if (normalizedDueDate && !parseTaskDate(normalizedDueDate)) {
-  Alert.alert(
-    "Invalid due date",
-    "Please enter a valid date in YYYY-MM-DD format."
-  );
-  return;
-}
-
-    setSavingTask(true);
-    const existingTask = tasks.find((task) => task.id === editingId);
-    const taskId = existingTask?.id ?? createId();
-    let reminderId: string | undefined;
-
-    try {
-      if (reminderEnabled) {
-        const permissionGranted = await requestTaskReminderPermission();
-        if (!permissionGranted) {
-          Alert.alert(
-            "Notifications are off",
-            "Allow notifications in your device settings to save this reminder."
-          );
-          return;
-        }
-        reminderId = await scheduleTaskReminder(
-          taskId,
-          title.trim(),
-          normalizedDueDate
-        );
-      }
-    } catch (error) {
+    if (normalizedDueDate && !parseTaskDate(normalizedDueDate)) {
       Alert.alert(
-        "Could not schedule reminder",
-        error instanceof Error ? error.message : "Please try again."
+        "Invalid due date",
+        "Please enter a valid date in YYYY-MM-DD format."
       );
       return;
+    }
+
+    setSavingTask(true);
+
+    try {
+      const existingTask = tasks.find((task) => task.id === editingId);
+      const taskId = existingTask?.id ?? createId();
+      let reminderId: string | undefined;
+
+      try {
+        if (reminderEnabled) {
+          const permissionGranted = await requestTaskReminderPermission();
+          if (!permissionGranted) {
+            Alert.alert(
+              "Notifications are off",
+              "Allow notifications in your device settings to save this reminder."
+            );
+            return;
+          }
+
+          reminderId = await scheduleTaskReminder(
+            taskId,
+            title.trim(),
+            normalizedDueDate
+          );
+        }
+      } catch (error) {
+        Alert.alert(
+          "Could not schedule reminder",
+          error instanceof Error ? error.message : "Please try again."
+        );
+        return;
+      }
+
+      if (existingTask?.reminderId) {
+        try {
+          await cancelTaskReminder(existingTask.reminderId);
+        } catch {
+          let newReminderCleanupFailed = false;
+
+          // Attempt to remove the newly scheduled reminder.
+          if (reminderId) {
+            try {
+              await cancelTaskReminder(reminderId);
+            } catch {
+              newReminderCleanupFailed = true;
+            }
+          }
+
+          Alert.alert(
+            "Reminder update failed",
+            newReminderCleanupFailed
+              ? "The previous reminder could not be cancelled, and the new reminder could not be cleaned up. Your task was not updated. A duplicate reminder may occur."
+              : "The previous reminder could not be cancelled. Your task was not updated, and we attempted to remove the new reminder."
+          );
+
+          return;
+        }
+      }
+
+      const now = new Date().toISOString();
+      const updatedTask: Task = {
+        id: taskId,
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        priority,
+        dueDate: normalizedDueDate,
+        completed: existingTask?.completed ?? false,
+        subtasks,
+        reminderEnabled,
+        reminderId,
+        createdAt: existingTask?.createdAt ?? now,
+        updatedAt: now,
+      };
+
+      setTasks((previous) =>
+        existingTask
+          ? previous.map((task) => (task.id === taskId ? updatedTask : task))
+          : [updatedTask, ...previous]
+      );
+      resetForm();
+      setModalVisible(false);
     } finally {
       setSavingTask(false);
     }
-
-    if (existingTask?.reminderId) {
-  try {
-    await cancelTaskReminder(existingTask.reminderId);
-  } catch {
-    let newReminderCleanupFailed = false;
-
-    // Attempt to remove the newly scheduled reminder.
-    if (reminderId) {
-      try {
-        await cancelTaskReminder(reminderId);
-      } catch {
-        newReminderCleanupFailed = true;
-      }
-    }
-
-    Alert.alert(
-      "Reminder update failed",
-      newReminderCleanupFailed
-        ? "The previous reminder could not be cancelled, and the new reminder could not be cleaned up. Your task was not updated. A duplicate reminder may occur."
-        : "The previous reminder could not be cancelled. Your task was not updated, and we attempted to remove the new reminder."
-    );
-
-    return;
-  }
-}
-
-    const now = new Date().toISOString();
-    const updatedTask: Task = {
-      id: taskId,
-      title: title.trim(),
-      description: description.trim(),
-      category,
-      priority,
-      dueDate: normalizedDueDate,
-      completed: existingTask?.completed ?? false,
-      subtasks,
-      reminderEnabled,
-      reminderId,
-      createdAt: existingTask?.createdAt ?? now,
-      updatedAt: now,
-    };
-
-    setTasks((previous) =>
-      existingTask
-        ? previous.map((task) => (task.id === taskId ? updatedTask : task))
-        : [updatedTask, ...previous]
-    );
-    resetForm();
-    setModalVisible(false);
   };
 
-  
-const handleToggleTask = async (id: string) => {
+  const handleToggleTask = async (id: string) => {
   const task = tasks.find((item) => item.id === id);
   if (!task) return;
 
