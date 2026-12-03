@@ -13,6 +13,9 @@ import {
   Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import DateTimePicker, {
+  DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
 
 import Header from "./src/components/Header";
 import HomeScreen from "./src/screens/HomeScreen";
@@ -47,6 +50,28 @@ function createId(): string {
     .slice(2, 8)}`;
 }
 
+// Converts a Date into the "YYYY-MM-DD" string the rest of the app expects.
+function formatDateInput(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+// Converts the saved "YYYY-MM-DD" string back into a Date for the picker.
+function toPickerDate(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return new Date();
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+// Returns a "YYYY-MM-DD" string for today plus the given number of days.
+function addDays(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return formatDateInput(date);
+}
+
 export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [screen, setScreen] = useState<Screen>("Home");
@@ -64,6 +89,7 @@ export default function App() {
   const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [savingTask, setSavingTask] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const colors = getTheme(themeMode);
   const styles = createStyles(colors);
@@ -85,15 +111,15 @@ export default function App() {
   useEffect(() => {
     if (!loaded) return;
 
-  saveTasks(tasks).catch((error) => {
-    console.log("Save failed:", error);
+    saveTasks(tasks).catch((error) => {
+      console.log("Save failed:", error);
 
-    Alert.alert(
-      "Tasks not saved",
-      "Your changes could not be saved to your device. Please try again."
-    );
-  });
-}, [tasks, loaded]);
+      Alert.alert(
+        "Tasks not saved",
+        "Your changes could not be saved to your device. Please try again."
+      );
+    });
+  }, [tasks, loaded]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -112,6 +138,7 @@ export default function App() {
     setSubtasks([]);
     setNewSubtaskTitle("");
     setReminderEnabled(false);
+    setShowDatePicker(false);
     setEditingId(null);
   };
 
@@ -129,8 +156,16 @@ export default function App() {
     setSubtasks(task.subtasks);
     setNewSubtaskTitle("");
     setReminderEnabled(task.reminderEnabled && !task.completed);
+    setShowDatePicker(false);
     setEditingId(task.id);
     setModalVisible(true);
+  };
+
+  const handleDateChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === "android") setShowDatePicker(false);
+    if (event.type === "set" && selected) {
+      setDueDate(formatDateInput(selected));
+    }
   };
 
   const handleReminderToggle = async (enabled: boolean) => {
@@ -150,7 +185,7 @@ export default function App() {
     if (!parseTaskDate(dueDate)) {
       Alert.alert(
         "Add a due date",
-        "Enter a valid due date before enabling a reminder."
+        "Select a due date before enabling a reminder."
       );
       return;
     }
@@ -186,7 +221,7 @@ export default function App() {
     if (normalizedDueDate && !parseTaskDate(normalizedDueDate)) {
       Alert.alert(
         "Invalid due date",
-        "Please enter a valid date in YYYY-MM-DD format."
+        "Please select a valid due date."
       );
       return;
     }
@@ -278,59 +313,58 @@ export default function App() {
   };
 
   const handleToggleTask = async (id: string) => {
-  const task = tasks.find((item) => item.id === id);
-  if (!task) return;
+    const task = tasks.find((item) => item.id === id);
+    if (!task) return;
 
-  const completing = !task.completed;
-  let reminderId = task.reminderId;
+    const completing = !task.completed;
+    let reminderId = task.reminderId;
 
-  if (completing) {
-    try {
-      await cancelTaskReminder(reminderId);
-      reminderId = undefined;
-    } catch {
-      Alert.alert(
-        "Reminder update warning",
-        "The task was completed, but its reminder could not be cancelled."
-      );
-    }
-  } else if (task.reminderEnabled) {
-    try {
-      // Retry cancelling any previous reminder before scheduling another.
-      if (reminderId) {
+    if (completing) {
+      try {
         await cancelTaskReminder(reminderId);
         reminderId = undefined;
+      } catch {
+        Alert.alert(
+          "Reminder update warning",
+          "The task was completed, but its reminder could not be cancelled."
+        );
       }
+    } else if (task.reminderEnabled) {
+      try {
+        // Retry cancelling any previous reminder before scheduling another.
+        if (reminderId) {
+          await cancelTaskReminder(reminderId);
+          reminderId = undefined;
+        }
 
-      reminderId = await scheduleTaskReminder(
-        task.id,
-        task.title,
-        task.dueDate
-      );
-    } catch (error) {
-      Alert.alert(
-        "Could not restore reminder",
-        error instanceof Error
-          ? error.message
-          : "Please check notification settings."
-      );
+        reminderId = await scheduleTaskReminder(
+          task.id,
+          task.title,
+          task.dueDate
+        );
+      } catch (error) {
+        Alert.alert(
+          "Could not restore reminder",
+          error instanceof Error
+            ? error.message
+            : "Please check notification settings."
+        );
+      }
     }
-  }
 
-  setTasks((previous) =>
-    previous.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            completed: completing,
-            reminderId,
-            updatedAt: new Date().toISOString(),
-          }
-        : item
-    )
-  );
-};
-
+    setTasks((previous) =>
+      previous.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              completed: completing,
+              reminderId,
+              updatedAt: new Date().toISOString(),
+            }
+          : item
+      )
+    );
+  };
 
   const handleDeleteTask = (id: string) => {
     Alert.alert("Delete task", "Are you sure you want to delete this task?", [
@@ -550,14 +584,82 @@ export default function App() {
                 </View>
 
                 <Text style={styles.inputLabel}>DUE DATE (OPTIONAL)</Text>
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.muted}
-                  value={dueDate}
-                  onChangeText={setDueDate}
-                  autoCapitalize="none"
-                />
+                <View style={styles.dateRow}>
+                  <TouchableOpacity
+                    style={[styles.formInput, styles.dateButton]}
+                    onPress={() => setShowDatePicker(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Choose due date"
+                  >
+                    <Text
+                      style={dueDate ? styles.dateText : styles.datePlaceholder}
+                    >
+                      {dueDate || "Select a date"}
+                    </Text>
+                  </TouchableOpacity>
+                  {dueDate !== "" && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setDueDate("");
+                        setReminderEnabled(false);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear due date"
+                    >
+                      <Text style={styles.removeSubtask}>×</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {showDatePicker && (
+                  <DateTimePicker
+                    value={toPickerDate(dueDate)}
+                    mode="date"
+                    display={Platform.OS === "ios" ? "spinner" : "default"}
+                    onChange={handleDateChange}
+                  />
+                )}
+                {showDatePicker && Platform.OS === "ios" && (
+                  <TouchableOpacity
+                    style={styles.addSubtaskButton}
+                    onPress={() => setShowDatePicker(false)}
+                  >
+                    <Text style={styles.addSubtaskButtonText}>✓</Text>
+                  </TouchableOpacity>
+                )}
+
+                <View style={[styles.optionRow, { marginTop: 10 }]}>
+                  {[
+                    { label: "Today", days: 0 },
+                    { label: "Tomorrow", days: 1 },
+                    { label: "Next week", days: 7 },
+                  ].map((item) => {
+                    const value = addDays(item.days);
+                    const selected = dueDate === value;
+                    return (
+                      <TouchableOpacity
+                        key={item.label}
+                        style={[
+                          styles.optionButton,
+                          selected && styles.optionSelected,
+                        ]}
+                        onPress={() => setDueDate(value)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                      >
+                        <Text
+                          style={[
+                            styles.optionText,
+                            selected && styles.optionTextSelected,
+                          ]}
+                        >
+                          {item.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
                 <View style={styles.reminderRow}>
                   <View style={styles.reminderCopy}>
                     <Text style={styles.reminderTitle}>Due-date reminder</Text>
@@ -769,6 +871,23 @@ const createStyles = (colors: ReturnType<typeof getTheme>) =>
     descriptionInput: {
       minHeight: 80,
       textAlignVertical: "top",
+    },
+    dateRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    dateButton: {
+      flex: 1,
+      justifyContent: "center",
+    },
+    dateText: {
+      color: colors.text,
+      fontSize: 14,
+    },
+    datePlaceholder: {
+      color: colors.muted,
+      fontSize: 14,
     },
     optionRow: {
       flexDirection: "row",
